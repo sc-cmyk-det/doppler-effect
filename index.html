@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>ドップラー効果</title>
-<meta name="claude:search" content="ドップラー効果の授業用シミュレーター。波源が動く、観測者が動く、両方動く、壁で反射する、斜めに動く、円運動する、風が吹く場合について、作図と振動数の式の導出をクリックで一段階ずつ進められる。波の動きの表示では、波面のアニメーションと観測者が受け取る波形を見られる。速さ・振動数・角度などをスライダーで変えられる。説明文は初期状態では非表示。">
+<meta name="claude:search" content="ドップラー効果の授業用シミュレーター。波源が動く、観測者が動く、両方動く、壁で反射する、斜めに動く、円運動する、風が吹く場合について、作図と振動数の式の導出をクリックで一段階ずつ進められる。波の動きの表示では、波面のアニメーションと観測者が受け取る波形を見られる。速さ・振動数・角度などをスライダーで変えられる。元の音と観測者に聞こえる音を、式どおりの振動数で実際に鳴らして聞き比べられる。説明文は初期状態では非表示。">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
 <style>
@@ -39,12 +39,13 @@ h1{font-size:clamp(22px,2.6vw,32px);line-height:1.1;margin:0 8px 0 0;font-weight
   <button id="fs">全画面</button>
 </div>
 <style>
-.stage{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 auto;max-width:max(520px,calc((100dvh - 290px)*1000/570))}
+.stage{border:1px solid var(--line);border-radius:12px;overflow:hidden;margin:0 auto;max-width:max(520px,calc((100dvh - 340px)*1000/570))}
 canvas{display:block;width:100%;aspect-ratio:1000/570;touch-action:manipulation;cursor:pointer}
 .ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
 .ctl label{display:inline-flex;align-items:center;gap:6px;min-height:44px;cursor:pointer}
 .ctl input{width:20px;height:20px;accent-color:var(--acc)}
 #next{font-weight:700;padding:6px 28px}
+#sname{font-weight:700}#hz{font-weight:700;font-size:18px;font-variant-numeric:tabular-nums;color:var(--out)}#sb i{font-family:"Times New Roman","Liberation Serif",serif}#sb sub{font-size:.7em;line-height:0}
 #dots{display:inline-flex;gap:5px}
 #dots i{width:10px;height:10px;border-radius:50%;background:var(--line)}
 #dots i.done{background:var(--mute)}#dots i.on{background:var(--acc)}
@@ -71,6 +72,7 @@ canvas{display:block;width:100%;aspect-ratio:1000/570;touch-action:manipulation;
   <button id="play">❚❚ 停止</button><button id="reset">最初から</button>
   <span class="seg"><button id="fb">◀ コマ戻し</button><button id="ff">コマ送り ▶</button></span>
 </div>
+<div class="ctl" id="snd"><span id="sname">♪ 音</span><span class="seg" id="sb"></span><output id="hz"></output></div>
 <div id="cap" class="hidden" aria-live="polite"></div>
 <div id="fml"></div>
 <div class="sl" id="sl"></div>
@@ -316,7 +318,7 @@ function wallScene(n,p){const mv=n>=9,m=mv?n-9:n,yS=125,yR=200,xO=80,xS=420,xW=9
   if(n>=(mv?13:6))mt('f_2',590,yR+46,C.out,32);
   if(n===7||n===8||n===14){const w1=2*Math.PI*S.f*f1,w2=2*Math.PI*S.f*f2;osc(312,C.inc,t=>Math.sin(w1*t),24,'f_1');osc(380,C.out,t=>Math.sin(w2*t),24,'f_2');
     if(n!==7){osc(474,C.ink,t=>(Math.sin(w1*t)+Math.sin(w2*t))/2,46,'合成');const df=S.f*(f2-f1),X=t=>110+t/4*870;ctx.strokeStyle=C.hi;ctx.lineWidth=2.5;ctx.setLineDash([8,6]);for(const g of[1,-1]){ctx.beginPath();for(let x=110;x<=980;x+=2)ctx.lineTo(x,474-g*46*Math.abs(Math.cos(Math.PI*df*(x-110)/870*4)));ctx.stroke()}ctx.setLineDash([]);
-      const a=.5/df,z=a+1/df;const nr=X(z)-X(a)<170*K;dim(X(a),X(z),538,nr?'':'うなり1回',C.hi);if(nr)mt('うなり1回',X(z)+14,538,C.hi,27,'left')}}}
+      const a=.5/df,z=a+1/df;const nr=X(z)-X(a)<170*K;if(X(z)>985)return;dim(X(a),X(z),538,nr?'':'うなり1回',C.hi);if(nr)mt('うなり1回',X(z)+14,538,C.hi,27,'left')}}}
 
 /* ---------- 斜め ---------- */
 function vec(x1,y1,x2,y2,c,w=5,dash){const L0=Math.hypot(x2-x1,y2-y1);if(L0<5)return;const a=Math.atan2(y2-y1,x2-x1),h=Math.min(18,L0*.6);seg(x1,y1,x2-Math.cos(a)*h*.8,y2-Math.sin(a)*h*.8,c,w,dash);ctx.save();ctx.translate(x2,y2);ctx.rotate(a);head(0,0,1,c,h);ctx.restore()}
@@ -394,7 +396,7 @@ function conf(){const T=S.tab,line=(x0,v)=>t=>[x0+v*VW*t,FY],fix=(x,y=FY)=>()=>[
   return{s:line(x0,v),sv:[v,0],w:S.w,pre:1,o:[['O_1',fix(50)],['O_2',fix(950)]],end:out(x0,v,0,860)}}
 let G;
 // 時刻 t に (X,Y) へ届く波が出た時刻。im: 壁による鏡像の波源
-function te(X,Y,t,im){const w=(G.w||0)*VW;let a=t-22,b=t;for(let i=0;i<22;i++){const m=(a+b)/2;let[x,y]=G.s(m);if(im)x=2*G.wall-x;if(VW*(t-m)>Math.hypot(X-x-w*(t-m),Y-y))a=m;else b=m}return a}
+function te(X,Y,t,im){const w=(G.w||0)*VW;let a=t-22,b=t;for(let i=0;i<30;i++){const m=(a+b)/2;let[x,y]=G.s(m);if(im)x=2*G.wall-x;if(VW*(t-m)>Math.hypot(X-x-w*(t-m),Y-y))a=m;else b=m}return a}
 function sig(P0,t,im){const e=te(...P0(t),t,im);return!G.pre&&e<0?0:Math.sin(TAU*fw()*e)}
 function strip(i,n,name,c,fn){const h=(H-FH)/n,y=FH+h*(i+.5),a=h*.36,x0=80,w=W-x0-14,T=7;seg(x0,y,x0+w,y,C.line,1.5);mt(name,38,y,c,n>3?22:25);
   ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<=420;k++){const t=S.t-T*(1-k/420);if(t<0)continue;ctx.lineTo(x0+w*k/420,y-a*fn(t))}ctx.stroke()}
@@ -420,10 +422,10 @@ function draw(){const k=cv.width/W;ctx.setTransform(k,0,0,k,0,0);ctx.fillStyle=C
   else if(S.tab!=='src')({obs:obsScene,both:bothScene,wall:wallScene,diag:diagScene,circ:circScene,wind:windScene})[S.tab](S.step,S.p);
   else{const far=S.step>=11,n=far?S.step-7:S.step;(n>=7?recvScene:srcScene)(n,S.p,far)}}
 // スライダー: [記号, 名前, 最小, 最大, 刻み, 表示]。0 を許すのは「波の動き」だけ
-const pv=x=>`${x.toFixed(2).replace('-','−')} ${V}`,SF=['f',`振動数 ${f}`,4,8,1,x=>x],sV=(a,b)=>['v',`波源の速さ ${vS}`,a,b,.05,pv];
+const pv=x=>`${x.toFixed(2).replace('-','−')} ${V}`,SF=['f',`振動数 ${f}`,4,8,1,x=>x],sV=(a,b,c=.05)=>['v',`波源の速さ ${vS}`,a,b,c,pv];
 const SL={src:d=>[sV(d?.1:0,.7),SF],obs:d=>[['v',`観測者の速さ ${vO}`,d?.1:0,.7,.05,pv],SF],
  both:()=>[['v',`波源の速度 ${vS}`,-.6,.6,.1,pv],['u',`観測者の速度 ${vO}`,-.6,.6,.1,pv],SF],
- wall:d=>[sV(d?.05:0,.2),...(d?[['u',`壁の速さ ${vR}`,.05,.2,.05,pv]]:[]),SF],
+ wall:d=>[sV(d?.01:0,.2,.01),...(d?[['u',`壁の速さ ${vR}`,.01,.2,.01,pv]]:[]),SF],
  diag:d=>[sV(d?.1:0,.7),...(d?[['th',`角 ${I('θ')}`,30,150,5,x=>x+'°']]:[]),SF],
  circ:d=>[sV(d?.1:0,.7),['k',`距離 OC`,1.5,3,.1,x=>`${x.toFixed(1)} ${I('r')}`],SF],
  wind:d=>[['w',`風速 ${I('w')}`,-.2,.3,.05,pv],sV(d?.1:0,.4),SF]};
@@ -432,7 +434,40 @@ function sliders(){const d=S.view==='deriv',key=S.tab+d,L0=SL[S.tab](d),q=P[S.ta
   if(key!==slKey){slKey=key;$('sl').innerHTML=L0.map(x=>`<label><span>${x[1]}</span><input type="range" id="${x[0]}" min="${x[2]}" max="${x[3]}" step="${x[4]}"><output id="o-${x[0]}"></output></label>`).join('');
     for(const x of L0){q[x[0]]=Math.min(x[3],Math.max(x[2],q[x[0]]));$(x[0]).value=q[x[0]]}}
   for(const x of L0)$('o-'+x[0]).innerHTML=x[5](q[x[0]])}
-function ui(){
+/* ---------- 音 ---------- */
+// 画面の f を実際に聞こえる高さに置き換えて鳴らす（f＝6 を 440 Hz とする）。比はすべて画面の式どおり
+const HZ=()=>440*S.f/6;
+const N=x=>1/x;
+// 導出: [出す段階, 隠す段階, 名前, 比の一覧]
+const TN={src:()=>[[0,99,f,[1]],[9,99,f+'′',[N(1-S.v)]],[16,99,f+'″',[N(1+S.v)]]],
+ obs:()=>[[0,99,f,[1]],[6,99,f+'′',[1-S.v]],[10,99,f+'″',[1+S.v]]],
+ both:()=>[[0,99,f,[1]],[6,99,f+'′',[(1-S.u)/(1-S.v)]]],
+ wall:()=>{const a=N(1+S.v),b=N(1-S.v),c=(1+S.u)/(1-S.u);return[[0,99,f,[1]],[2,8,fs(1),[a]],[6,8,fs(2),[b]],[8,8,'うなり',[a,b]],[13,99,fs(2),[c]],[14,99,'うなり',[1,c]]]},
+ diag:()=>[[0,99,f,[1]],[5,5,f+'′',[N(1-S.v*Math.cos(S.th*RD))]]],
+ circ:()=>[[0,99,f,[1]],[3,99,f+'<sub>最大</sub>',[N(1-S.v)]],[4,99,f+'<sub>最小</sub>',[N(1+S.v)]]],
+ wind:()=>[[0,99,f,[1]],[7,8,f+'′',[1]],[10,10,f+'′',[(1+S.w)/(1+S.w-S.v)]]]};
+let son=null,ac=null,vox=[],sbKey='';
+function audio(){if(!ac){const A=window.AudioContext||window.webkitAudioContext;if(!A)return false;try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+   ac=new A();vox=[0,1].map(()=>{const o=ac.createOscillator(),g=ac.createGain();o.type='triangle';g.gain.value=0;o.connect(g);g.connect(ac.destination);o.start();return{o,g,f:0,a:0}})}
+  if(ac.state!=='running')ac.resume().catch(()=>{});return true}
+// 鳴らす振動数の一覧を渡す。空なら消音
+function tones(L0){if(!ac)return;vox.forEach((v,i)=>{const h=L0[i],a=h?(L0.length>1?.12:.2):0,t=ac.currentTime;
+  if(h&&Math.abs(h-v.f)>v.f*2e-4){if(v.a)v.o.frequency.setTargetAtTime(h,t,.012);else v.o.frequency.setValueAtTime(h,t);v.f=h}
+  if(a!==v.a){v.g.gain.setTargetAtTime(a,t,.015);v.a=a}})}
+// 波の動き: 時刻 t に届く波の振動数の比。波がまだ届いていなければ null
+function got(P0,t,im){const h=.05,a=te(...P0(t-h),t-h,im),b=te(...P0(t),t,im);return!G.pre&&a<0?null:(b-a)/h}
+function sndList(){if(S.view==='deriv')return TN[S.tab]().filter(x=>S.step>=x[0]&&S.step<=x[1]).map(x=>[x[0]+x[2],x[2],()=>x[3]]);
+  G=conf();const R0=[['S','S',()=>[1]]];
+  if(G.wall){const o=G.o[0][1];return[...R0,['d','直接音',()=>[got(o,S.t)]],['r','反射音',()=>[got(o,S.t,1)]],['b','O（両方）',()=>[got(o,S.t),got(o,S.t,1)]]]}
+  return[...R0,...G.o.map(([n,o])=>[n,n.replace(/_(.)/,'<sub>$1</sub>'),()=>[got(o,S.t)]])]}
+function sndUI(){const L0=sndList();if(son&&!L0.some(x=>x[0]===son))son=null;const key=S.tab+S.view+L0.map(x=>x[0])+son;if(key===sbKey)return;sbKey=key;
+  $('sb').innerHTML=L0.map(x=>`<button data-s="${x[0].replace(/<[^>]*>/g,'')}" class="${x[0]===son?'on':''}" aria-pressed="${x[0]===son}">${x[1]}</button>`).join('');
+  [...$('sb').children].forEach((b,i)=>b.onclick=()=>{son=son===L0[i][0]?null:L0[i][0];if(son)audio();sndUI();sound()})}
+function sound(){const x=son&&sndList().find(x=>x[0]===son),on=x&&(S.view==='deriv'||S.play);const L0=on?x[2]().filter(q=>q).map(q=>q*HZ()):[];tones(L0);
+  const z=L0.map(h=>Math.round(h)+' Hz').join(' ＋ ')+(L0.length>1?`（うなり 毎秒 ${Math.round(Math.abs(L0[1]-L0[0]))} 回）`:'');if($('hz').textContent!==z)$('hz').textContent=z}
+document.addEventListener('visibilitychange',()=>{if(document.hidden)tones([])});
+window.addEventListener('pagehide',()=>tones([]));
+function ui(){sndUI();
   const d=S.view==='deriv',n=ST[S.tab].length;
   document.querySelectorAll('#tabs button').forEach(b=>b.classList.toggle('on',b.dataset.tab===S.tab));
   document.querySelectorAll('#views button').forEach(b=>b.classList.toggle('on',b.dataset.view===S.view));
@@ -455,8 +490,8 @@ const hs=d=>{S.run=false;S.p=Math.max(0,Math.min(1,Math.round((S.p+d)*20)/20));u
 $('play').onclick=tog;$('reset').onclick=()=>{S.t=0};
 const ws=d=>{S.play=false;S.t=Math.max(0,Math.min(conf().end,S.t+d));ui()};$('fb').onclick=()=>ws(-.1);$('ff').onclick=()=>ws(.1);
 $('capon').onchange=e=>{S.cap=e.target.checked;ui()};
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.tab;S.t=0;go(0)}};
-$('views').onclick=e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.view;S.t=0;ui()}};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.tab;S.t=0;son=null;go(0)}};
+$('views').onclick=e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.view;S.t=0;son=null;ui()}};
 $('sl').oninput=e=>{P[S.tab][e.target.id]=Math.round(+e.target.value*100)/100;if(S.view==='wave')S.t=0;ui()};
 cv.onclick=()=>S.view==='deriv'?next():tog();
 if(!document.fullscreenEnabled)$('fs').classList.add('hidden');
@@ -470,7 +505,7 @@ let last=0;
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(S.view==='deriv'){if(cur().a&&S.run&&S.p<1){S.p=Math.min(1,S.p+dt/DUR);if(S.p===1)ui()}}
   else if(S.play){S.t+=dt;if(S.t>conf().end)S.t=0}
-  draw();requestAnimationFrame(loop)}
+  draw();sound();requestAnimationFrame(loop)}
 ui();requestAnimationFrame(loop);
 }
 </script>
