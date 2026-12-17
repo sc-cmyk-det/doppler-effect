@@ -384,25 +384,38 @@ function windScene(n,p){const Q=330,y1=R[0],y2=R[1],w=S.w,e=SX+Q*(1+w),a=SX-Q*(1
 
 /* ---------- 波の動き ---------- */
 const VW=110,FY=195,FH=390,fw=()=>S.f*.26,TAU=2*Math.PI;
-// 場面ごとの配置。s: 波源, o: 観測者 [名前, 位置], pre: 波が最初から広がっているか, end: 最初に戻る時刻
-function conf(){const T=S.tab,line=(x0,v)=>t=>[x0+v*VW*t,FY],fix=(x,y=FY)=>()=>[x,y],x0=S.v?150:500,v=S.v;
-  const out=(x,u,a=40,b=960)=>u>0?(b-x)/(u*VW):u<0?(x-a)/(-u*VW):1e9;
-  if(T==='src')return{s:line(x0,v),sv:[v,0],o:[['O_1',fix(50)],['O_2',fix(950)]],end:out(x0,v,0,860)};
-  if(T==='obs')return{s:fix(500),pre:1,o:[['O',line(70,v),[v,0]]],end:out(70,v,0,930)};
-  if(T==='both'){const a=v<0?500:220,b=S.u<0?880:620;return{s:line(a,v),sv:[v,0],pre:1,o:[['O',line(b,S.u),[S.u,0]]],end:Math.min(out(a,v),out(b,S.u))}}
-  if(T==='wall')return{s:line(330,v),sv:[v,0],pre:1,wall:930,o:[['O',fix(60)]],end:out(330,v,0,880)};
-  if(T==='diag')return{s:t=>[60+v*VW*t,262],path:262,sv:[v,0],pre:1,o:[['O',fix(500,50)]],end:out(60,v,0,940)};
-  if(T==='circ'){const r=105,c=330,w=v*VW/r,ph=t=>-Math.PI+w*t;return{s:t=>[c+r*Math.cos(ph(t)),FY-r*Math.sin(ph(t))],sv:t=>[-Math.sin(ph(t))*v,-Math.cos(ph(t))*v],circ:[c,r],pre:1,o:[['O',fix(c+r*S.k)]],end:1e9}}
-  return{s:line(x0,v),sv:[v,0],w:S.w,pre:1,o:[['O_1',fix(50)],['O_2',fix(950)]],end:out(x0,v,0,860)}}
+// 途中で値を変えても波と位置がつながるように、値の履歴を区間ごとに残す。
+// H_[名前]=[[始まりの時刻, 値, そこまでの積分], ...]。v・u・w の積分は進んだ距離、f の積分は出た波の数
+let H_={},X0={};
+const KEYS=['v','u','w','f'],val=k=>k==='f'?fw():S[k]||0;
+function restart(){S.t=0;H_={};for(const k of KEYS)H_[k]=[[0,val(k),0]];
+  X0={src:S.v?150:500,wind:S.v?150:500,both:S.v<0?500:220,bothO:S.u<0?880:620}}
+function segAt(a,x,c){let lo=0,hi=a.length-1;while(lo<hi){const m=(lo+hi+1)>>1;if(a[m][c]<=x)lo=m;else hi=m-1}return a[lo]}
+const D=(k,t)=>{const q=segAt(H_[k],t,0);return q[2]+q[1]*(t-q[0])};
+// n 個目の波が出た時刻
+const born=n=>{const q=segAt(H_.f,n,2);return q[0]+(n-q[2])/q[1]};
+// いまの時刻から先を、いまの値で進める
+function rebase(){for(const k of KEYS){const a=H_[k];while(a.length>1&&a[a.length-1][0]>=S.t)a.pop();const q=a[a.length-1],v=val(k);
+  if(q[0]>=S.t)a[0]=[0,v,0];else if(q[1]!==v)a.push([S.t,v,D(k,S.t)])}}
+// 場面ごとの配置。s: 波源, o: 観測者 [名前, 位置], pre: 波が最初から広がっているか, done: 端まで来たか
+function conf(){const T=S.tab,line=(x0,k,y=FY)=>t=>[x0+VW*D(k,t),y],fix=(x,y=FY)=>()=>[x,y],v=S.v;
+  const past=(p,a,b)=>()=>{const x=p(S.t)[0];return x<a||x>b};
+  if(T==='src'){const s=line(X0.src,'v');return{s,sv:[v,0],o:[['O_1',fix(50)],['O_2',fix(950)]],done:past(s,0,860)}}
+  if(T==='obs'){const o=line(70,'v');return{s:fix(500),pre:1,o:[['O',o,[v,0]]],done:past(o,0,930)}}
+  if(T==='both'){const a=line(X0.both,'v'),b=line(X0.bothO,'u'),q=past(a,40,960),z=past(b,40,960);return{s:a,sv:[v,0],pre:1,o:[['O',b,[S.u,0]]],done:()=>q()||z()}}
+  if(T==='wall'){const s=line(330,'v');return{s,sv:[v,0],pre:1,wall:930,o:[['O',fix(60)]],done:past(s,0,880)}}
+  if(T==='diag'){const s=line(60,'v',262);return{s,path:262,sv:[v,0],pre:1,o:[['O',fix(500,50)]],done:past(s,0,940)}}
+  if(T==='circ'){const r=105,c=330,ph=t=>-Math.PI+D('v',t)*VW/r;return{s:t=>[c+r*Math.cos(ph(t)),FY-r*Math.sin(ph(t))],sv:t=>[-Math.sin(ph(t))*v,-Math.cos(ph(t))*v],circ:[c,r],pre:1,o:[['O',fix(c+r*S.k)]],done:()=>false}}
+  const s=line(X0.wind,'v');return{s,sv:[v,0],w:S.w,wind:1,pre:1,o:[['O_1',fix(50)],['O_2',fix(950)]],done:past(s,0,860)}}
 let G;
 // 時刻 t に (X,Y) へ届く波が出た時刻。im: 壁による鏡像の波源
-function te(X,Y,t,im){const w=(G.w||0)*VW;let a=t-22,b=t;for(let i=0;i<30;i++){const m=(a+b)/2;let[x,y]=G.s(m);if(im)x=2*G.wall-x;if(VW*(t-m)>Math.hypot(X-x-w*(t-m),Y-y))a=m;else b=m}return a}
-function sig(P0,t,im){const e=te(...P0(t),t,im);return!G.pre&&e<0?0:Math.sin(TAU*fw()*e)}
+function te(X,Y,t,im){const Wt=G.wind?D('w',t):0;let a=t-22,b=t;for(let i=0;i<30;i++){const m=(a+b)/2;let[x,y]=G.s(m);if(im)x=2*G.wall-x;if(VW*(t-m)>Math.hypot(X-x-(G.wind?VW*(Wt-D('w',m)):0),Y-y))a=m;else b=m}return a}
+function sig(P0,t,im){const e=te(...P0(t),t,im);return!G.pre&&e<0?0:Math.sin(TAU*D('f',e))}
 function strip(i,n,name,c,fn){const h=(H-FH)/n,y=FH+h*(i+.5),a=h*.36,x0=80,w=W-x0-14,T=7;seg(x0,y,x0+w,y,C.line,1.5);mt(name,38,y,c,n>3?22:25);
   ctx.strokeStyle=c;ctx.lineWidth=3;ctx.beginPath();for(let k=0;k<=420;k++){const t=S.t-T*(1-k/420);if(t<0)continue;ctx.lineTo(x0+w*k/420,y-a*fn(t))}ctx.stroke()}
-function waveScene(){G=conf();const t=S.t,T=1/fw(),w=(G.w||0)*VW,B=FH-8;
+function waveScene(){G=conf();const t=S.t,B=FH-8;
   ctx.save();ctx.beginPath();ctx.rect(0,0,G.wall||W,B);ctx.clip();
-  for(const im of G.wall?[0,1]:[0])for(let k=Math.floor(t/T);k>=(G.pre?-999:0);k--){const e=(k+.25)*T;if(e>t)continue;const r=VW*(t-e);if(r>(im?2000:1500))break;let[x,y]=G.s(e);if(im)x=2*G.wall-x;ctx.strokeStyle=im?C.hi:C.inc;ctx.lineWidth=im?2:2.5;ctx.beginPath();ctx.arc(x+w*(t-e),y,r,0,7);ctx.stroke()}
+  for(const im of G.wall?[0,1]:[0])for(let k=Math.floor(D('f',t));k>=(G.pre?-999:0);k--){const e=born(k+.25);if(e>t)continue;const r=VW*(t-e);if(r>(im?2000:1500))break;let[x,y]=G.s(e);if(im)x=2*G.wall-x;ctx.strokeStyle=im?C.hi:C.inc;ctx.lineWidth=im?2:2.5;ctx.beginPath();ctx.arc(x+(G.wind?VW*(D('w',t)-D('w',e)):0),y,r,0,7);ctx.stroke()}
   ctx.restore();seg(0,B,W,B,C.line,1.5);
   if(G.circ){ctx.strokeStyle=C.mute;ctx.lineWidth=1.5;ctx.setLineDash([8,7]);ctx.beginPath();ctx.arc(G.circ[0],FY,G.circ[1],0,7);ctx.stroke();ctx.setLineDash([])}else{const y=G.path||FY;seg(0,y,G.wall||W,y,C.mute,1.5,[8,7])}
   if(G.wall)wallBar(G.wall,0,B,C.ink);
@@ -411,7 +424,7 @@ function waveScene(){G=conf();const t=S.t,T=1/fw(),w=(G.w||0)*VW,B=FH-8;
   for(const[nm,f,v]of G.o){const[X,Y]=f(t);if(v&&v[0])vel(X+Math.sign(v[0])*24,Y,Math.sign(v[0])*44,'v_O',C.out);person(X,Y,C.out,false,1.1+.33*Math.max(0,G.wall?0:sig(f,t)));G.circ||G.path?mt(nm,X+40*K,Y,C.out):mt(nm,X,Y+50,C.out)}
   const[x,y]=G.s(t),dec=(G.circ||G.path)&&S.v>0,sv=typeof G.sv==='function'?G.sv(t):G.sv;if(sv&&(sv[0]||sv[1])){const m=Math.hypot(...sv),a=sv[0]/m,b=sv[1]/m;if(dec){const[X,Y]=G.o[0][1](t),q=split(x,y,a,b,X,Y,true,(G.circ?72:65)+40*S.v,G.circ?2:true);mt('v_S',q.X+a*26*K,q.Y+b*26*K,C.out)}else{vec(x+a*16,y+b*16,x+a*62,y+b*62,C.ink);mt('v_S',x+a*(66+20*K),y+b*(66+20*K),C.ink)}}
   dot(x,y,12,C.ink);if(G.path)mt('S',x-24*K,y+26,C.ink);else if(G.circ){const a=G.sv(t),m=Math.hypot(...a)||1;mt('S',x-a[0]/m*30*K,y-a[1]/m*30*K,C.ink)}else mt('S',x,y+(S.tab==='obs'||S.tab==='both'?-40:36),C.ink);
-  const src=u=>Math.sin(TAU*fw()*u);
+  const src=u=>Math.sin(TAU*D('f',u));
   if(G.wall){const f=G.o[0][1];strip(0,4,'S',C.ink,src);strip(1,4,'直接',C.inc,u=>sig(f,u));strip(2,4,'反射',C.hi,u=>sig(f,u,1));strip(3,4,'合成',C.out,u=>(sig(f,u)+sig(f,u,1))/2)}
   else{const n=G.o.length+1;strip(0,n,'S',C.ink,src);G.o.forEach(([nm,f],i)=>strip(i+1,n,nm,C.out,u=>sig(f,u)))}}
 
@@ -455,7 +468,7 @@ function tones(L0){if(!ac)return;vox.forEach((v,i)=>{const h=L0[i],a=h?(L0.lengt
   if(h&&Math.abs(h-v.f)>v.f*2e-4){if(v.a)v.o.frequency.setTargetAtTime(h,t,.012);else v.o.frequency.setValueAtTime(h,t);v.f=h}
   if(a!==v.a){v.g.gain.setTargetAtTime(a,t,.015);v.a=a}})}
 // 波の動き: 時刻 t に届く波の振動数の比。波がまだ届いていなければ null
-function got(P0,t,im){const h=.05,a=te(...P0(t-h),t-h,im),b=te(...P0(t),t,im);return!G.pre&&a<0?null:(b-a)/h}
+function got(P0,t,im){const h=.05,a=te(...P0(t-h),t-h,im),b=te(...P0(t),t,im);return!G.pre&&a<0?null:(D('f',b)-D('f',a))/h/fw()}
 function sndList(){if(S.view==='deriv')return TN[S.tab]().filter(x=>S.step>=x[0]&&S.step<=x[1]).map(x=>[x[0]+x[2],x[2],()=>x[3]]);
   G=conf();const R0=[['S','S',()=>[1]]];
   if(G.wall){const o=G.o[0][1];return[...R0,['d','直接音',()=>[got(o,S.t)]],['r','反射音',()=>[got(o,S.t,1)]],['b','O（両方）',()=>[got(o,S.t),got(o,S.t,1)]]]}
@@ -487,12 +500,12 @@ const tog=()=>{S.play=!S.play;ui()};
 $('next').onclick=next;$('prev').onclick=prev;$('restart').onclick=()=>go(0);$('again').onclick=()=>go(S.step);
 $('hplay').onclick=()=>{if(S.p>=1){S.p=0;S.run=true}else S.run=!S.run;ui()};
 const hs=d=>{S.run=false;S.p=Math.max(0,Math.min(1,Math.round((S.p+d)*20)/20));ui()};$('hfb').onclick=()=>hs(-.05);$('hff').onclick=()=>hs(.05);
-$('play').onclick=tog;$('reset').onclick=()=>{S.t=0};
-const ws=d=>{S.play=false;S.t=Math.max(0,Math.min(conf().end,S.t+d));ui()};$('fb').onclick=()=>ws(-.1);$('ff').onclick=()=>ws(.1);
+$('play').onclick=tog;$('reset').onclick=restart;
+const ws=d=>{S.play=false;if(d>0&&conf().done())return ui();S.t=Math.max(0,S.t+d);if(d<0)rebase();ui()};$('fb').onclick=()=>ws(-.1);$('ff').onclick=()=>ws(.1);
 $('capon').onchange=e=>{S.cap=e.target.checked;ui()};
-$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.tab;S.t=0;son=null;go(0)}};
-$('views').onclick=e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.view;S.t=0;son=null;ui()}};
-$('sl').oninput=e=>{P[S.tab][e.target.id]=Math.round(+e.target.value*100)/100;if(S.view==='wave')S.t=0;ui()};
+$('tabs').onclick=e=>{const b=e.target.closest('button');if(b){S.tab=b.dataset.tab;restart();son=null;go(0)}};
+$('views').onclick=e=>{const b=e.target.closest('button');if(b){S.view=b.dataset.view;son=null;ui();restart()}};
+$('sl').oninput=e=>{P[S.tab][e.target.id]=Math.round(+e.target.value*100)/100;if(S.view==='wave')S.t>0?rebase():restart();ui()};
 cv.onclick=()=>S.view==='deriv'?next():tog();
 if(!document.fullscreenEnabled)$('fs').classList.add('hidden');
 $('fs').onclick=()=>{const r=document.fullscreenElement?document.exitFullscreen():$('app').requestFullscreen();r.catch(()=>{})};
@@ -504,9 +517,9 @@ document.addEventListener('keydown',e=>{if(e.target.matches('input[type=range]')
 let last=0;
 function loop(ts){const dt=Math.min(.05,(ts-last)/1000||0);last=ts;
   if(S.view==='deriv'){if(cur().a&&S.run&&S.p<1){S.p=Math.min(1,S.p+dt/DUR);if(S.p===1)ui()}}
-  else if(S.play){S.t+=dt;if(S.t>conf().end)S.t=0}
+  else if(S.play){S.t+=dt;if(conf().done())restart()}
   draw();sound();requestAnimationFrame(loop)}
-ui();requestAnimationFrame(loop);
+restart();ui();requestAnimationFrame(loop);
 }
 </script>
 </body>
